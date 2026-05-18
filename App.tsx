@@ -18,14 +18,20 @@ import {
   appleAuth,
   AppleButton,
 } from '@invertase/react-native-apple-authentication';
+import Config from 'react-native-config';
+
 
 import SuperTokens from 'supertokens-react-native';
+
+
 
 // -------------------------
 // SuperTokens Init
 // -------------------------
+
+const API_BASE_URL = Config.API_BASE_URL ?? 'http://127.0.0.1:3036';
 SuperTokens.init({
-  apiDomain: 'http://127.0.0.1:3036',
+  apiDomain: API_BASE_URL,
   apiBasePath: '/auth',
   tokenTransferMethod: 'header',
 });
@@ -34,8 +40,7 @@ SuperTokens.init({
 // Google Config
 // -------------------------
 GoogleSignin.configure({
-  iosClientId:
-    '769953179461-hhsk8muctsuj7jobpetr0e87ph0t84gv.apps.googleusercontent.com',
+  iosClientId: Config.IOS_CLIENT_ID,
 });
 
 // -------------------------
@@ -114,18 +119,15 @@ export default function App() {
   const handleSendOtp = async () => {
     try {
       setStatus('Sending OTP...');
-      const response = await fetch(
-        'http://127.0.0.1:3036/auth/phone/send-otp',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            phone,
-          }),
+      const response = await fetch(`${API_BASE_URL}/auth/phone/send-otp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
-      );
+        body: JSON.stringify({
+          phone,
+        }),
+      });
 
       const data = await response.json();
       console.log('SEND OTP RESPONSE:', data);
@@ -144,19 +146,16 @@ export default function App() {
   const handleVerifyOtp = async () => {
     try {
       setStatus('Verifying OTP...');
-      const response = await fetch(
-        'http://127.0.0.1:3036/auth/phone/verify-otp',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            phone,
-            otp,
-          }),
+      const response = await fetch(`${API_BASE_URL}/auth/phone/verify-otp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
-      );
+        body: JSON.stringify({
+          phone,
+          otp,
+        }),
+      });
 
       const data = await response.json();
       console.log('VERIFY OTP RESPONSE:', data);
@@ -182,7 +181,7 @@ export default function App() {
 
       setStatus('Signing Up...');
 
-      const response = await fetch('http://127.0.0.1:3036/auth/phone/sign-up', {
+      const response = await fetch(`${API_BASE_URL}/auth/phone/sign-up`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -239,7 +238,7 @@ export default function App() {
     try {
       setStatus('Signing In...');
 
-      const response = await fetch('http://127.0.0.1:3036/auth/phone/sign-in', {
+      const response = await fetch(`${API_BASE_URL}/auth/phone/sign-in`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -303,7 +302,7 @@ export default function App() {
 
     try {
       // 2. Send to SuperTokens backend
-      const response = await fetch('http://127.0.0.1:3036/auth/signinup', {
+      const response = await fetch(`${API_BASE_URL}/auth/signinup`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -365,7 +364,7 @@ export default function App() {
         return;
       }
 
-      const response = await fetch('http://127.0.0.1:3036/auth/signinup', {
+      const response = await fetch(`${API_BASE_URL}/auth/signinup`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -424,7 +423,7 @@ export default function App() {
   const testChargerApi = async () => {
     try {
       const res = await fetch(
-        `http://127.0.0.1:3036/chargers?includeOffline=${includeOffline}`,
+        `${API_BASE_URL}/chargers?includeOffline=${includeOffline}`,
         { method: 'GET', headers: { 'Content-Type': 'application/json' } },
       );
       const data = await res.json();
@@ -446,7 +445,7 @@ export default function App() {
 
     try {
       const response = await fetch(
-        `http://127.0.0.1:3036/chargers/${chargePointId}/logs`,
+        `${API_BASE_URL}/chargers/${chargePointId}/logs`,
         { method: 'GET', headers: { 'Content-Type': 'application/json' } },
       );
 
