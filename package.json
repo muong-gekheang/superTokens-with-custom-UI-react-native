@@ -17,6 +17,7 @@
     "react": "19.2.3",
     "react-native": "0.85.3",
     "react-native-config": "^1.6.1",
+    "react-native-passkey": "^3.4.0",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-sync-storage": "^1.0.0",
     "supertokens-react-native": "^5.1.5"

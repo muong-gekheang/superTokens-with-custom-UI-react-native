@@ -20,16 +20,17 @@ import {
 } from '@invertase/react-native-apple-authentication';
 import Config from 'react-native-config';
 
-
 import SuperTokens from 'supertokens-react-native';
-
-
+import { Passkey } from 'react-native-passkey';
 
 // -------------------------
 // SuperTokens Init
 // -------------------------
 
-const API_BASE_URL = Config.API_BASE_URL ?? 'http://127.0.0.1:3036';
+// const API_BASE_URL =
+// const API_BASE_URL = 'https://beta.power-hub.app' ;
+
+const API_BASE_URL = 'http://127.0.0.1:3036';
 SuperTokens.init({
   apiDomain: API_BASE_URL,
   apiBasePath: '/auth',
@@ -405,19 +406,134 @@ export default function App() {
       Alert.alert('Error', e.message);
     }
   };
+
   // -------------------------
   // Logout Handler — using SDK
   // -------------------------
   const handleLogout = async () => {
     // ✅ This calls /auth/session/remove on backend
     // and clears all tokens stored by the SDK
-    await SuperTokens.signOut();
+    // await SuperTokens.signOut();
+    await fetch(`${API_BASE_URL}/auth/session/logout`, {
+      method: 'POST',
+      credentials: 'include', // important if using cookies/session
+    });
 
     const sessionExists = await SuperTokens.doesSessionExist();
     console.log('📦 Session after signOut:', sessionExists); // should be false
 
     setIsLoggedIn(false);
     setStatus('Not logged in');
+  };
+
+  // -------------------------
+  // SETUP PASSKEY (logged in)
+  // -------------------------
+  const handleSetupPasskey = async () => {
+    try {
+      setStatus('Setting up passkey...');
+
+      const accessToken = await SuperTokens.getAccessToken();
+
+      const optionsRes = await fetch(
+        `${API_BASE_URL}/passkey/register/options`, // ✅ correct path + userId
+        {
+          method: 'GET', // ✅ match @Get
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+        },
+      );
+      const options = await optionsRes.json();
+      console.log('PASSKEY REGISTER OPTIONS:', options);
+      if (!optionsRes.ok)
+        throw new Error(options.message ?? 'Failed to get register options');
+
+      const registrationResult = await Passkey.create(options);
+      console.log('PASSKEY REGISTRATION RESULT:', registrationResult);
+
+      const verifyRes = await fetch(
+        `${API_BASE_URL}/auth/passkey/register/verify`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify(registrationResult),
+        },
+      );
+
+      const verifyData = await verifyRes.json();
+      console.log('PASSKEY REGISTER VERIFY:', verifyData);
+      if (!verifyRes.ok)
+        throw new Error(
+          verifyData.message ?? 'Passkey registration verification failed',
+        );
+
+      setStatus('✅ Passkey set up successfully');
+      Alert.alert('✅ Success', 'Passkey has been set up!');
+    } catch (e: any) {
+      console.log('Passkey setup error:', e);
+      setStatus('❌ Passkey setup failed');
+      Alert.alert('Error', e.message);
+    }
+  };
+
+  // -------------------------
+  // SIGN IN WITH PASSKEY
+  // -------------------------
+  const handlePasskeyLogin = async () => {
+    try {
+      setStatus('Authenticating with passkey...');
+
+      const optionsRes = await fetch(
+        `${API_BASE_URL}/auth/passkey/authenticate/options`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
+
+      const options = await optionsRes.json();
+      console.log('PASSKEY AUTH OPTIONS:', options);
+      if (!optionsRes.ok)
+        throw new Error(options.message ?? 'Failed to get auth options');
+
+      const authResult = await Passkey.get(options);
+      console.log('PASSKEY AUTH RESULT:', authResult);
+
+      const verifyRes = await fetch(
+        `${API_BASE_URL}/auth/passkey/authenticate/verify`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', rid: 'session' },
+          body: JSON.stringify(authResult),
+        },
+      );
+
+      const verifyData = await verifyRes.json();
+      console.log('PASSKEY AUTH VERIFY:', verifyData);
+      if (!verifyRes.ok)
+        throw new Error(verifyData.message ?? 'Passkey authentication failed');
+
+      const sessionExists = await SuperTokens.doesSessionExist();
+      if (sessionExists) {
+        const userId = await SuperTokens.getUserId();
+        setIsLoggedIn(true);
+        setStatus(`✅ Signed in with Passkey (${userId})`);
+      } else {
+        setStatus('❌ Session not created after passkey auth');
+      }
+    } catch (e: any) {
+      console.log('Passkey login error:', e);
+      // User cancelled the native prompt — don't show error
+      if (e.message?.includes('cancel') || e.message?.includes('Cancel'))
+        return;
+      setStatus('❌ Passkey login failed');
+      Alert.alert('Error', e.message);
+    }
   };
 
   const testChargerApi = async () => {
@@ -473,6 +589,7 @@ export default function App() {
       setLogPermissions(prev => ({ ...prev, [chargePointId]: 'error' }));
     }
   };
+
   return (
     <ScrollView
       style={styles.scrollContainer}
@@ -602,11 +719,39 @@ export default function App() {
                 onPress={handleAppleLogin}
               />
             </View>
+
+            {/* -------------------------
+                  PASSKEY LOGIN
+            ------------------------- */}
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Passkey</Text>
+              <TouchableOpacity
+                style={styles.passkeyLoginButton}
+                onPress={handlePasskeyLogin}
+              >
+                <Text style={styles.buttonText}>🔑 Sign in with Passkey</Text>
+              </TouchableOpacity>
+            </View>
           </>
         ) : (
-          <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-            <Text style={styles.logoutText}>Sign Out</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+            >
+              <Text style={styles.logoutText}>Sign Out</Text>
+            </TouchableOpacity>
+
+            {/* -------------------------
+                  SETUP PASSKEY (logged in)
+            ------------------------- */}
+            <TouchableOpacity
+              style={styles.passkeySetupButton}
+              onPress={handleSetupPasskey}
+            >
+              <Text style={styles.buttonText}>🔑 Set Up Passkey</Text>
+            </TouchableOpacity>
+          </>
         )}
 
         {/* 🔥 TOGGLE UI */}
@@ -764,6 +909,22 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 10,
     alignItems: 'center',
+    marginBottom: 12,
+  },
+
+  passkeyLoginButton: {
+    backgroundColor: '#1C1C1E',
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+
+  passkeySetupButton: {
+    backgroundColor: '#FF9500',
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginBottom: 20,
   },
 
   buttonText: {
