@@ -28,9 +28,11 @@ import { Passkey } from 'react-native-passkey';
 // -------------------------
 
 // const API_BASE_URL =
-// const API_BASE_URL = 'https://beta.power-hub.app' ;
+const API_BASE_URL = 'https://dev2.power-hub.app';
 
-const API_BASE_URL = 'http://127.0.0.1:3036';
+console.log('API_BASE_URL: ', API_BASE_URL);
+
+// const API_BASE_URL = 'http://172.16.0.230:3036';
 SuperTokens.init({
   apiDomain: API_BASE_URL,
   apiBasePath: '/auth',
@@ -101,7 +103,9 @@ export default function App() {
   useEffect(() => {
     const checkSession = async () => {
       const sessionExists = await SuperTokens.doesSessionExist();
+      const userId = await SuperTokens.getUserId();
       console.log('📦 Session exists on startup:', sessionExists);
+      console.log('USER ID: ', userId);
       if (sessionExists) {
         setIsLoggedIn(true);
         setStatus('✅ Session restored by SuperTokens SDK');
@@ -236,9 +240,10 @@ export default function App() {
   // SIGN IN
   // -------------------------
   const handleSignIn = async () => {
+    console.log('SIGN IN is pressed');
     try {
       setStatus('Signing In...');
-
+      console.log('🚀 BEFORE REQUEST');
       const response = await fetch(`${API_BASE_URL}/auth/phone/sign-in`, {
         method: 'POST',
         headers: {
@@ -250,7 +255,7 @@ export default function App() {
           password: signInPassword,
         }),
       });
-
+      console.log('🚀 AFTER REQUEST');
       const data = await response.json();
 
       console.log('SIGN IN RESPONSE:', data);
@@ -412,12 +417,14 @@ export default function App() {
   // -------------------------
   const handleLogout = async () => {
     // ✅ This calls /auth/session/remove on backend
-    // and clears all tokens stored by the SDK
-    // await SuperTokens.signOut();
+
     await fetch(`${API_BASE_URL}/auth/session/logout`, {
       method: 'POST',
       credentials: 'include', // important if using cookies/session
     });
+
+    // and clears all tokens stored by the SDK
+    await SuperTokens.signOut();
 
     const sessionExists = await SuperTokens.doesSessionExist();
     console.log('📦 Session after signOut:', sessionExists); // should be false
@@ -436,9 +443,9 @@ export default function App() {
       const accessToken = await SuperTokens.getAccessToken();
 
       const optionsRes = await fetch(
-        `${API_BASE_URL}/passkey/register/options`, // ✅ correct path + userId
+        `${API_BASE_URL}/passkey/register/options`,
         {
-          method: 'GET', // ✅ match @Get
+          method: 'GET',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${accessToken}`,
@@ -447,23 +454,22 @@ export default function App() {
       );
       const options = await optionsRes.json();
       console.log('PASSKEY REGISTER OPTIONS:', options);
-      if (!optionsRes.ok)
-        throw new Error(options.message ?? 'Failed to get register options');
+      // if (!optionsRes.ok)
+      //   throw new Error(options.message ?? 'Failed to get register options');
 
+      console.log('CREATING PASSKEY..........');
       const registrationResult = await Passkey.create(options);
-      console.log('PASSKEY REGISTRATION RESULT:', registrationResult);
+      console.log('RAW PASSKEY RESULT:', registrationResult);
 
-      const verifyRes = await fetch(
-        `${API_BASE_URL}/auth/passkey/register/verify`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify(registrationResult),
+      console.log('VERIFYING OPTION........');
+      const verifyRes = await fetch(`${API_BASE_URL}/passkey/register/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
         },
-      );
+        body: JSON.stringify(registrationResult),
+      });
 
       const verifyData = await verifyRes.json();
       console.log('PASSKEY REGISTER VERIFY:', verifyData);
@@ -489,14 +495,15 @@ export default function App() {
       setStatus('Authenticating with passkey...');
 
       const optionsRes = await fetch(
-        `${API_BASE_URL}/auth/passkey/authenticate/options`,
+        `${API_BASE_URL}/passkey/authentication/options`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
         },
       );
 
-      const options = await optionsRes.json();
+      const { sessionId, ...options } = await optionsRes.json();
+
       console.log('PASSKEY AUTH OPTIONS:', options);
       if (!optionsRes.ok)
         throw new Error(options.message ?? 'Failed to get auth options');
@@ -505,11 +512,11 @@ export default function App() {
       console.log('PASSKEY AUTH RESULT:', authResult);
 
       const verifyRes = await fetch(
-        `${API_BASE_URL}/auth/passkey/authenticate/verify`,
+        `${API_BASE_URL}/passkey/authentication/verify`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', rid: 'session' },
-          body: JSON.stringify(authResult),
+          body: JSON.stringify({ credential: authResult }),
         },
       );
 
